@@ -1,10 +1,10 @@
-# Aqteron for Claude · 0.1.9
+# Aqteron for Claude · 0.1.10
 
 Create, validate, publish and update applications in your own [Aqteron](https://aqteron.com) account from Claude. This repository contains the client plugin and Claude Code marketplace. The remote service is `https://aqteron.com/mcp`.
 
 ## Install and connect
 
-1. Open the [cabinet setup guide](https://aqteron.com/cabinet/?connect=1&provider=claude), choose Claude and download `aqteron-claude-0.1.9.zip`.
+1. Open the [cabinet setup guide](https://aqteron.com/cabinet/?connect=1&provider=claude), choose Claude and download `aqteron-claude-0.1.10.zip`.
 2. In Claude, open Customize → Plugins → Add → Upload plugin. Select the ZIP.
 3. In the plugin’s Connectors tab, choose Aqteron → Connect, sign into your own Aqteron account and authorize access.
 4. In Settings → Capabilities, enable code execution/file creation and network egress, and add `aqteron.com` to allowed domains. Team/Enterprise owners set this in Organization settings → Capabilities.
@@ -27,7 +27,7 @@ Claude obtains an account-bound short-lived capability through MCP, sends the re
 
 When Claude blocks sandbox egress, the plugin provides the cabinet network instructions and a temporary Aqteron browser upload link. That fallback requires the user to download and select the ZIP; it is not automatic. ZIP upload uses whole files only; text or Base64 chunks are not an upload option, including for small archives or blocked network access.
 
-For updates, the workflow retrieves the retained source ZIP, verifies its size and SHA-256, preserves unrelated features and rechecks the current active version before uploading. See the [plugin README](plugins/aqteron/README.md) for the specialist workflow and data handling.
+For updates, the workflow retrieves the complete retained source ZIP with a single authorized HTTPS GET (or browser download and attachment), verifies its size and SHA-256, preserves unrelated features and rechecks the current active version before uploading. See the [plugin README](plugins/aqteron/README.md) for the specialist workflow and data handling.
 
 ## Support and distribution
 
