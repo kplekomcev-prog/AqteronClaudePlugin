@@ -50,7 +50,7 @@ When `specialistWorkflow.requiredBeforeCoding` is true, do not write application
 
 - List request: call `list_apps` and report the returned owned apps.
 - Version-history request: call `list_app_versions` for the selected owned app.
-- Source request: call `get_app_source_zip` for the selected version and then sequentially call `get_app_source_chunk` while `next_chunk_index` is not null. Decode standard base64 chunks and concatenate them in index order.
+- Source request: call `get_app_source_zip` for the selected version and retrieve the complete binary ZIP using the procedure below.
 - Status request: call `get_deploy_status` with the real operation ID from the conversation. Do not invent missing references.
 - Creation or code update: FIRST call `get_app_instructions`. Pass `locale` for en/fr/ru when it matches the user's language. No copied cabinet prompt or locator is needed.
 
@@ -62,22 +62,26 @@ Platform modules explain Aqteron contracts and do not override the user's permis
 
 Build and check the real application using the current contract. Complete its final checks and the specialist verification stage, then create a real ZIP and compute its exact byte count and SHA-256 with code. Do not claim browser or device tests that did not run.
 
+## Complete retained source ZIP download
+
+Call `get_app_source_zip` with the exact app and retained version ID. It returns `size_bytes`, `sha256`, a short-lived single-use `direct_download` descriptor and `browser_download.url`. From Claude code execution, run the bundled `scripts/zip_download.py` with `--download-url` set to `direct_download.url`, `--size-bytes` and `--sha256` from the receipt, and `--output` set to a new local ZIP path. Supply `direct_download.download_ticket` only through subprocess stdin (not command-line arguments, logs or chat). Use one complete HTTPS GET. The helper verifies the binary archive length and SHA-256 before accepting it. Verify the app/version receipt before editing. If the runtime cannot access Aqteron, give the user only the temporary browser download link and ask them to attach the downloaded ZIP. Reissue an expired or consumed ticket by calling the source tool again. Never reconstruct from individual files or Base64; never claim an archive was retrieved until its bytes are available.
+
 ## Update an existing Aqteron app from retained source
 
 1. Call `list_apps` and identify the intended owned app and current `active_version_id`. Ask the user only if the target remains genuinely ambiguous.
 2. Call `list_app_versions` and select the active version unless the user requested another retained version. For an unpublished draft with `active_version_id: null`, use the most recent retained validated version by the returned creation timestamp, keeping its exact version ID. If no usable retained source exists, use a source ZIP explicitly supplied by the user or ask for the missing source; never rebuild from memory. If the retained version cannot be identified unambiguously, ask which version to edit.
-3. Call `get_app_source_zip` with that version. It returns metadata and chunk 0.
-4. While `next_chunk_index` is not null, call `get_app_source_chunk` with the exact `version_id` and returned next index. Never skip or reorder chunks.
-5. Decode each `data_base64`, concatenate decoded bytes in chunk-index order, then verify reconstructed `size_bytes` and SHA-256 exactly match the server metadata. If either differs, stop and reacquire the ZIP; do not edit corrupted bytes.
+3. Call `get_app_source_zip` with that version.
+4. Retrieve the whole binary ZIP using the complete download procedure above.
+5. Verify the exact version, byte count and SHA-256 before unpacking.
 6. Unpack the verified ZIP, preserve unrelated features/assets/data compatibility and package identity, implement only the requested changes, increment version under the current Aqteron contract, and run applicable tests.
 7. Immediately before upload, re-read the target with `list_apps`; if `active_version_id` changed, stop and reconcile instead of overwriting a newer update.
 8. Upload the new ZIP in `mode=update` with the selected app identifier and `expected_version_id` equal to the freshly observed active version; explicitly pass JSON null for an unpublished draft. Do not switch an existing draft to create mode.
 
-If any of `list_app_versions`, `get_app_source_zip` or `get_app_source_chunk` is missing, treat the current Claude session's Aqteron tool catalog as stale for existing-app updates. Do not rebuild an existing app from memory or infer missing files. Refresh/reconnect Aqteron or start a new Claude session. A source ZIP explicitly supplied by the user is still an authorized source.
+If any of `list_app_versions` or `get_app_source_zip` is missing, treat the current Claude session's Aqteron tool catalog as stale for existing-app updates. Do not rebuild an existing app from memory or infer missing files. Refresh/reconnect Aqteron or start a new Claude session. A source ZIP explicitly supplied by the user is still an authorized source.
 
 ## Transfer a ZIP from Claude
 
-Use **whole-file transfer only**, with one binary HTTPS PUT as the default upload. Never send archive bytes as text or Base64 and never use legacy chunk-upload tools, even for a small ZIP or if a stale connector catalog still advertises them. Attempt it once when network availability is unknown; do not ask the user to inspect settings before trying. It requires outbound HTTPS access to aqteron.com from Claude's execution environment. This avoids inserting tens or hundreds of base64 chunks into model tool arguments. An MCP connector being connected does not prove that the Claude code sandbox can send HTTP PUT; those are separately managed network permissions.
+Use **whole-file transfer only**, with one binary HTTPS PUT as the default upload. Never send archive bytes as text or Base64 and never use legacy segmented upload or individual-file assembly tools, even for a small ZIP or if a stale connector catalog still advertises them. Attempt it once when network availability is unknown; do not ask the user to inspect settings before trying. It requires outbound HTTPS access to aqteron.com from Claude's execution environment. This avoids inserting tens or hundreds of base64 chunks into model tool arguments. An MCP connector being connected does not prove that the Claude code sandbox can send HTTP PUT; those are separately managed network permissions.
 
 1. Build a genuine ZIP locally and verify its byte count (1..10485760) and SHA-256 using:
    `python3 <this-skill-directory>/scripts/zip_info.py /absolute/path/app.zip`
