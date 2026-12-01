@@ -1,12 +1,12 @@
-# Aqteron for Claude · 0.1.9
+# Aqteron for Claude · 0.1.10
 
 Aqteron lets Claude create, validate, publish and update applications in your Aqteron account. Claude reads the current platform instructions and capabilities through MCP, builds a ZIP package, validates it with Aqteron and publishes only when you ask.
 
-Version 0.1.9 requires whole-file ZIP uploads and removes the legacy text/Base64 upload fallback and its helper. One direct binary PUT remains the default; the setup guide and manual whole-ZIP upload remain available when Claude blocks outbound file transfer. Retained-source updates and the existing publication scope are preserved.
+Version 0.1.10 requires complete ZIP files for both uploads and retained-source downloads. The bundled download helper verifies the exact byte count and SHA-256; a temporary browser handoff is available when Claude blocks network access.
 
 ## Install in Claude
 
-1. Open **Customize → Plugins → Add → Upload plugin** and select `aqteron-claude-0.1.9.zip`.
+1. Open **Customize → Plugins → Add → Upload plugin** and select `aqteron-claude-0.1.10.zip`.
 2. Open the plugin's **Connectors** tab, choose **Aqteron**, and select **Connect**. The MCP server is `https://aqteron.com/mcp`.
 3. Sign in to your Aqteron account and authorize access. Enter your password only on Aqteron.
 4. Start a new Claude conversation after updating the plugin. A simple first request is: **Show my apps in Aqteron.**
@@ -53,15 +53,15 @@ The normal update flow is:
 
 1. Call `list_apps` and identify the intended owned app and its current `active_version_id`.
 2. Call `list_app_versions` and select the active version unless you explicitly requested another retained version.
-3. Call `get_app_source_zip` for that version. It returns source metadata and the first ZIP chunk.
-4. While `next_chunk_index` is not null, call `get_app_source_chunk` sequentially.
-5. Decode and concatenate the chunks in order.
-6. Verify the reconstructed ZIP byte size and SHA-256 against the server metadata.
+3. Call `get_app_source_zip` for that exact version.
+4. Download the entire binary ZIP with `zip_download.py`, using the returned URL, byte count and SHA-256. Supply the short-lived ticket via stdin only.
+5. If sandbox networking is blocked, use the temporary browser download link and attach the complete file.
+6. Verify the byte count and SHA-256 before unpacking.
 7. Unpack the verified source ZIP, preserve unrelated behavior, assets, data compatibility and package identity, then implement only the requested changes.
 8. Re-read the app immediately before upload. If the active version changed, stop and reconcile instead of overwriting a newer update.
 9. Upload the new package in update mode with the freshly observed `expected_version_id`.
 
-If the current Claude session does not expose `list_app_versions`, `get_app_source_zip` or `get_app_source_chunk`, treat its MCP tool catalog as stale. Refresh or reconnect Aqteron, or start a new Claude session. Do not reconstruct an existing application from memory when retained source is available.
+If the current Claude session does not expose `list_app_versions` or `get_app_source_zip`, treat its MCP tool catalog as stale. Refresh or reconnect Aqteron, or start a new Claude session. Do not reconstruct an existing application from memory when retained source is available.
 
 ## ZIP transfer and publication
 
