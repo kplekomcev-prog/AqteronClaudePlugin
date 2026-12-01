@@ -6,7 +6,7 @@ import pathlib
 import zipfile
 
 VERSION = "0.1.10"
-EXPECTED_SHA256 = None
+EXPECTED_SHA256 = "708c6a0cb1ea48a81e1a58e9312f5909aad6944018b5dd7a5242ea97708e53f1"
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "plugins" / "aqteron"
 FILES = sorted([
     ".claude-plugin/icon.svg",
